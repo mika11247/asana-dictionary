@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
-import { privateBucket, storageImageLimit, uploadImageLimit } from '../../../lib/asana-image-config.mjs'
+import { privateBucket, storageImageLimit, uploadImageFormats, uploadImageLimit } from '../../../lib/asana-image-config.mjs'
 import { normalizeWebp } from '../../../lib/validate-asana-image.mjs'
 
 export const runtime = 'nodejs'
@@ -20,7 +20,8 @@ export async function POST(request) {
   const auth = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, options)
   const { data: { user }, error } = await auth.auth.getUser(token)
   if (error || !user || user.is_anonymous) return reply(401, {})
-  if (request.headers.get('content-type') !== 'image/webp') return reply(415, {})
+  const mime = request.headers.get('content-type')
+  if (!Object.hasOwn(uploadImageFormats, mime)) return reply(415, {})
   if (!request.body) return reply(400, {})
   if (Number(request.headers.get('content-length')) > uploadImageLimit) return reply(413, {})
 
@@ -77,7 +78,7 @@ export async function POST(request) {
   }
   let image
   try {
-    image = await normalizeWebp(Buffer.concat(chunks))
+    image = await normalizeWebp(Buffer.concat(chunks), mime)
   } catch {
     await settle('release')
     return reply(415, {})

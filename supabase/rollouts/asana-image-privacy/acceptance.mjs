@@ -57,7 +57,7 @@ export async function verifyImages({ sessions, appOrigin, gatewayOrigin, compati
     return
   }
   assert.equal((await upload(image, 'image/webp', null)).status, 401)
-  assert.equal((await upload(png, 'image/png')).status, 415)
+  assert.equal((await upload(png, 'image/gif')).status, 415)
   assert.equal((await upload(png)).status, 415)
   assert.equal((await upload(Buffer.alloc(4 * 1024 * 1024 + 1))).status, 413)
   const response = await upload(image)

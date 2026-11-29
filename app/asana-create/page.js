@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 import { privateUploads, uploadPrivateAsanaImage } from '@/lib/asana-images'
+import { preparePrivateAsanaImage } from '@/lib/prepare-private-asana-image.mjs'
 import { useLocalImagePreview } from '@/lib/use-local-image-preview'
 import {
   ASANA_TYPES,
@@ -124,8 +125,8 @@ export default function AsanaCreatePage() {
   async function uploadImage() {
     if (!imageFile) return null
 
+    if (privateUploads) return uploadPrivateAsanaImage(await preparePrivateAsanaImage(imageFile))
     const compressedFile = await compressImage(imageFile)
-    if (privateUploads) return uploadPrivateAsanaImage(compressedFile)
 
     const fileExt = compressedFile.name.split('.').pop()
     const fileName = `${Date.now()}-${Math.random()

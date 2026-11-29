@@ -318,6 +318,17 @@ async function verifyBrowser(sessions) {
       const before = await getPose()
       const row = '/asanas?id=eq.' + before.id
       const chooseImage = async () => {
+        if (process.argv.includes('--image-safari-fallback')) {
+          await evaluate(`(() => {
+            if (window.fixtureCanvasFallback) return
+            window.fixtureCanvasFallback = true
+            const original = HTMLCanvasElement.prototype.toBlob
+            HTMLCanvasElement.prototype.toBlob = function(callback, type, quality) {
+              const fallback = location.pathname === '/asana-create' ? 'image/jpeg' : 'image/png'
+              return original.call(this, callback, type === 'image/webp' ? fallback : type, quality)
+            }
+          })()`)
+        }
         await evaluate(`(() => {
           window.fixtureAlert = ''
           window.alert = text => { window.fixtureAlert = text }

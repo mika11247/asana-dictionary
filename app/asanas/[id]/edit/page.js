@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabaseClient'
 import { privateUploads, uploadPrivateAsanaImage } from '@/lib/asana-images'
+import { preparePrivateAsanaImage } from '@/lib/prepare-private-asana-image.mjs'
 import { useLocalImagePreview } from '@/lib/use-local-image-preview'
 import AsanaImage from '@/components/AsanaImage'
 import {
@@ -200,11 +201,11 @@ export default function AsanaEditPage() {
 
     try {
       if (imageFile) {
-        const compressedFile = await compressImage(imageFile)
         if (!privateUploads && privateImagePath) throw new Error('非公開画像の差し替えはまだ利用できません。')
         if (privateUploads) {
-          uploadedPrivatePath = await uploadPrivateAsanaImage(compressedFile)
+          uploadedPrivatePath = await uploadPrivateAsanaImage(await preparePrivateAsanaImage(imageFile))
         } else {
+          const compressedFile = await compressImage(imageFile)
           const fileExt = compressedFile.name.split('.').pop()
           const fileName = `${Date.now()}-${Math.random().toString(36).slice(2)}.${fileExt}`
           const legacy = supabase.storage.from('asana-images')
