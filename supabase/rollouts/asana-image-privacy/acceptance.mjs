@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createHmac } from 'node:crypto'
+import { createHash, createHmac } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 import sharp from 'sharp'
 import { migrateBatch } from './migrate.mjs'
@@ -99,11 +99,13 @@ export async function verifyImages({ sessions, appOrigin, gatewayOrigin, compati
   assert.equal((await fetch(legacy)).status, 200)
   assert.equal((await owner.from('asanas').update({ image_url: legacy }).eq('user_id', a.user.id)).error, null)
   assert.equal((await other.from('asanas').update({ image_url: legacy }).eq('user_id', b.user.id)).error, null)
-  assert.deepEqual(await migrateBatch(admin, gatewayOrigin, 10), { candidates: 1, migrated: 0, changed: 0, failed: 0 })
-  assert.deepEqual(await migrateBatch(admin, gatewayOrigin, 10, true), { candidates: 1, migrated: 1, changed: 0, failed: 0 })
-  assert.deepEqual(await migrateBatch(admin, gatewayOrigin, 10, true), { candidates: 0, migrated: 0, changed: 0, failed: 0 })
+  const manifest = new Map([['fixture.webp', { bytes: image.length, sha256: createHash('sha256').update(image).digest('hex') }]])
+  assert.deepEqual(await migrateBatch(admin, gatewayOrigin, 10, false, manifest),
+    { candidates: 1, bytes: image.length, owners: 1, migrated: 0, changed: 0, failed: 0 })
+  assert.equal((await migrateBatch(admin, gatewayOrigin, 10, true, manifest)).migrated, 1)
+  assert.equal((await migrateBatch(admin, gatewayOrigin, 10, true, manifest)).candidates, 0)
   const migrated = await owner.from('asanas').select('image_url,private_image_path').eq('user_id', a.user.id).single()
-  assert.equal(migrated.data.image_url, legacy)
+  assert.equal(migrated.data.image_url, null)
   const copied = await owner.storage.from(bucket).download(migrated.data.private_image_path)
   assert.deepEqual(Buffer.from(await copied.data.arrayBuffer()), image)
   assert.ok((await other.storage.from(bucket).download(migrated.data.private_image_path)).error)

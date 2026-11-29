@@ -465,15 +465,16 @@ async function verifyBrowser(sessions) {
 
       const foreign = await imageFixture.uploadFixtureImage(appOrigin, sessions[1])
       const escapedForeign = foreign.replaceAll("'", "''")
+      const legacyFixtureUrl = gatewayOrigin + '/storage/v1/object/public/asana-images/fixture.webp'
       dbInput(`
 insert into public.asanas (user_id,title,image_url,private_image_path)
-select user_id,'Fixture migrated legacy source','${before.image_url.replaceAll("'", "''")}',private_image_path
+select user_id,'Fixture migrated legacy source','${legacyFixtureUrl}',private_image_path
 from public.asanas where id=${before.id};
 insert into public.initial_sequence_items (initial_sequence_id, position, type, preset_key, asana_title, image_url, private_image_path)
 select p.id, v.pos, 'asana', v.key, v.title, v.url, v.path
 from public.initial_sequences p cross join lateral (
   select 1, 'public-image', 'Fixture public image', '/icon.png', null::text
-  union all select 2, 'legacy-image', 'Fixture legacy image', '${before.image_url.replaceAll("'", "''")}', null
+  union all select 2, 'legacy-image', 'Fixture legacy image', '${legacyFixtureUrl}', null
   union all select 3, 'own-private-image', 'Fixture own image', null, a.private_image_path from public.asanas a where a.id=${before.id}
   union all select 4, 'foreign-image', 'Fixture foreign image', null, '${escapedForeign}'
   union all select 5, 'no-image', 'Fixture no image', null, null
@@ -488,15 +489,52 @@ from public.initial_sequences p cross join lateral (
       const references = Object.fromEntries(imported.map(({ preset_key, ...reference }) => [preset_key, reference]))
       assert.deepEqual(references, {
         'public-image': { image_url: '/icon.png', private_image_path: null },
-        'legacy-image': { image_url: before.image_url, private_image_path: competing },
+        'legacy-image': { image_url: legacyFixtureUrl, private_image_path: competing },
         'own-private-image': { image_url: null, private_image_path: competing },
         'foreign-image': { image_url: null, private_image_path: null },
         'no-image': { image_url: null, private_image_path: null },
       })
+      // Production has cleared these old URLs. The fixture retained them for the import check.
+      dbInput("update public.asanas set image_url=null where image_url like '%/asana-images/fixture.webp' and private_image_path is not null;",
+        'psql', '-X', '-v', 'ON_ERROR_STOP=1')
       for (const file of ['02-stop-legacy-uploads.sql', '03-close-legacy-public.sql']) {
         dbInput(readFileSync(join(__dirname, '../asana-image-privacy', file), 'utf8'), 'psql', '-X', '-v', 'ON_ERROR_STOP=1')
       }
-      assert.notEqual((await fetch(before.image_url)).status, 200)
+      const storageOrigin = gatewayOrigin + '/storage/v1'
+      const adminHeaders = { Authorization: 'Bearer ' + imageFixture.serviceToken, 'Content-Type': 'application/json' }
+      const changeLegacyVisibility = async isPublic => {
+        const response = await fetch(storageOrigin + '/bucket/asana-images', {
+          method: 'PUT', headers: adminHeaders,
+          body: JSON.stringify({ id: 'asana-images', name: 'asana-images', public: isPublic }),
+        })
+        assert.equal(response.status, 200)
+      }
+      assert.equal((await fetch(legacyFixtureUrl)).status, 200)
+      await changeLegacyVisibility(false)
+      assert.notEqual((await fetch(legacyFixtureUrl)).status, 200)
+      const legacyObject = storageOrigin + '/object/asana-images/fixture.webp'
+      for (const headers of [{}, { Authorization: 'Bearer ' + owner.access_token }]) {
+        assert.notEqual((await fetch(legacyObject, { headers })).status, 200)
+        for (const [suffix, body] of [
+          ['/fixture.webp', { expiresIn: 300 }],
+          ['', { expiresIn: 300, paths: ['fixture.webp'] }],
+        ]) {
+          const response = await fetch(storageOrigin + '/object/sign/asana-images' + suffix, {
+            method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+          })
+          if (response.ok) {
+            const result = await response.json()
+            assert.ok(!result.signedURL && !result.signedUrl &&
+              Array.isArray(result) && result.every(item => !item.signedURL && !item.signedUrl))
+          }
+        }
+      }
+      assert.equal((await fetch(legacyObject, { headers: adminHeaders })).status, 200)
+      await changeLegacyVisibility(true)
+      assert.equal((await fetch(legacyFixtureUrl)).status, 200)
+      await changeLegacyVisibility(false)
+      assert.notEqual((await fetch(legacyFixtureUrl)).status, 200)
+      console.log('PASS legacy visibility API, denied reads/signing and administrator recovery')
       // Keep this Storage-compatibility case independent of earlier rate-limit attempts.
       dbInput("update asana_image_private.attempts set attempted_at=least(attempted_at,now()-interval '61 seconds');",
         'psql', '-X', '-v', 'ON_ERROR_STOP=1')
@@ -556,7 +594,7 @@ from public.initial_sequences p cross join lateral (
         await send('Page.navigate', { url: rollbackOrigin + '/asanas' })
         await openCategory()
         await verifyPrivateImage()
-        assert.notEqual((await fetch(before.image_url)).status, 200)
+        assert.notEqual((await fetch(legacyFixtureUrl)).status, 200)
         console.log('PASS Previous private-capable app uses same DB and Storage after legacy public URL is closed')
       }
 
@@ -575,7 +613,7 @@ from public.initial_sequences p cross join lateral (
       assert.deepEqual(await getPose(), { ...attached, image_url: null, private_image_path: null })
       assert.equal(dbInput(`select count(*) from storage.objects o join asana_image_private.reservations r
         on r.object_path=o.name where o.bucket_id='asana-images-private' and r.unreferenced_since is not null;`,
-      'psql', '-X', '-Atq').trim(), '2')
+      'psql', '-X', '-Atq').trim(), '3')
 
       await send('Page.navigate', { url: appOrigin + '/asana-create' })
       await waitFor(() => evaluate("!!document.querySelector('input[type=file]')"), 'private create form')
@@ -1359,7 +1397,9 @@ async function main() {
         );`)
       }
       if (!imageCompatibility) {
-        for (const file of ['04-upload-reservations.sql', '05-upload-image-references.sql']) {
+        const files = ['04-upload-reservations.sql', '05-upload-image-references.sql']
+        if (process.argv.includes('--browser')) files.push('06-image-maintenance.sql', '07-migration-reservation.sql')
+        for (const file of files) {
           apply(readFileSync(join(__dirname, '../asana-image-privacy', file), 'utf8'))
         }
         apply("notify pgrst, 'reload schema';")

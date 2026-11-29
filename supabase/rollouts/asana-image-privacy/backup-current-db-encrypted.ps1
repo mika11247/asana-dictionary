@@ -20,7 +20,7 @@ function Assert-ProductionIdentity([string[]]$lines) {
   try { $identity = ConvertFrom-Json -InputObject $output -ErrorAction Stop }
   catch { throw 'Production identity check returned invalid JSON.' }
   $failed = @(
-    foreach ($checkName in 'database','server_major','read_only','role','crm','migration_rpc','private_bucket','sign_restriction','phase_a_absent') {
+    foreach ($checkName in 'database','server_major','read_only','role','crm','migration_rpc','private_bucket','sign_restriction','migration_complete') {
       if ($identity.$checkName -isnot [bool] -or -not $identity.$checkName) { $checkName }
     }
   )
@@ -82,7 +82,17 @@ select json_build_object(
   'private_bucket', exists (select from storage.buckets where id='asana-images-private' and public is false),
   'sign_restriction', exists (select from pg_policies where schemaname='storage' and tablename='objects'
     and policyname='asana_private_read' and qual like '%allow_any_operation%'),
-  'phase_a_absent', to_regnamespace('asana_image_private') is null
+  'migration_complete', to_regprocedure('public.asana_image_reserve_migration(text,bigint,text,bigint,text)') is not null
+    and (select count(*) from storage.objects where bucket_id='asana-images') = 170
+    and not exists (select 1 from public.asanas where image_url ilike '%/asana-images/%')
+    and not exists (select 1 from asana_image_private.reservations where state in ('held','writing','uncertain'))
+    and (select count(*)
+      from asana_image_private.reservations r
+      join storage.objects o on o.bucket_id='asana-images' and o.id=r.request_id
+      join storage.objects p on p.bucket_id='asana-images-private' and p.name=r.object_path
+      join public.asanas a on a.private_image_path=p.name and a.user_id=r.owner_id
+      where r.state='confirmed' and a.image_url is null and p.metadata->>'mimetype'='image/webp'
+        and p.metadata->>'size'=r.actual_bytes::text) = 149
 );
 rollback;
 '@
@@ -109,11 +119,13 @@ try {
   $catalog = Get-Content -LiteralPath $toc -Raw
   $definitions = Get-Content -LiteralPath $schema -Raw
   foreach ($entry in 'TABLE DATA auth users','TABLE DATA storage buckets','TABLE DATA storage objects',
-    'TABLE DATA public crm_customers','TABLE DATA public asanas') {
+    'TABLE DATA public crm_customers','TABLE DATA public asanas','TABLE DATA asana_image_private settings',
+    'TABLE DATA asana_image_private reservations','TABLE DATA asana_image_private attempts') {
     if (-not $catalog.Contains($entry)) { throw 'Expected archive entry missing.' }
   }
   foreach ($entry in 'private_image_path','check_asana_private_image','asana_image_migration_batch',
-    'asana_private_read','allow_any_operation','ROW LEVEL SECURITY','GRANT') {
+    'asana_private_read','allow_any_operation','asana_image_reserve','asana_image_settle',
+    'asana_image_maintenance','asana_image_reserve_migration','asana_image_reference_tracking','ROW LEVEL SECURITY','GRANT') {
     if (-not $definitions.Contains($entry)) { throw 'Expected schema definition missing.' }
   }
   @("Created UTC: $([DateTime]::UtcNow.ToString('o'))",
