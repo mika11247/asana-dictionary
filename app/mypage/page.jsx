@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useAuth } from "@/components/AuthProvider";
 import { PLAN_UI } from "@/lib/planUI";
 import { PLAN_LIMITS } from "@/lib/planLimits";
+import PersonalExport from "./PersonalExport";
 
 export default function MyPage() {
   const router = useRouter();
@@ -479,6 +480,10 @@ const remainingDays = scheduledDeleteDate
 />
           </div>
         </section>
+      )}
+
+      {user && status !== "scheduled_deletion" && (
+        <PersonalExport key={user.id} owner={user.id} />
       )}
 
       <div className="mt-5 rounded-2xl border border-violet-100 bg-gradient-to-br from-violet-50 to-pink-50 p-4">

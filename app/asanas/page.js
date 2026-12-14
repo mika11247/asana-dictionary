@@ -22,15 +22,7 @@ import {
   CHAKRA_LABELS,
 } from '@/lib/categories'
 
-const PILATES_APPARATUS_LABELS = {
-  reformer: 'リフォーマー',
-  chair: 'チェア',
-  ladder_barrel: 'ラダーバレル',
-  tower_reformer: 'タワーリフォーマー',
-  spine_corrector: 'スパインコレクター',
-  cadillac: 'キャデラック',
-  caformer: 'キャフォーマー',
-}
+import { PILATES_APPARATUS_LABELS } from '@/lib/categories'
 
 function formatApparatus(apparatus) {
   if (!apparatus?.length) return ''

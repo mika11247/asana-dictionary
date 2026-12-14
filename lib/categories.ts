@@ -1,3 +1,13 @@
+export const PILATES_APPARATUS_LABELS = {
+  reformer: 'リフォーマー',
+  chair: 'チェア',
+  ladder_barrel: 'ラダーバレル',
+  tower_reformer: 'タワーリフォーマー',
+  spine_corrector: 'スパインコレクター',
+  cadillac: 'キャデラック',
+  caformer: 'キャフォーマー',
+}
+
 export const ASANA_TYPES = [
   // ジャンル横断
   'Pilates',
