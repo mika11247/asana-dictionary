@@ -102,30 +102,35 @@ export default function PoseLibrary({row,refresh}) {
       <button className={button}>保存</button>
     </form></details>
   return (
-    <fieldset disabled={busy} className="no-print min-w-0 rounded-2xl border border-sky-100 bg-white px-3 py-1">
-      <div className="flex flex-wrap items-center gap-x-1 text-xs">
+    <fieldset disabled={busy} className="no-print min-w-0 border-0 p-0">
+      <div className="@container">
+      <div className="flex items-center justify-start gap-x-0.5 whitespace-nowrap text-[11px] @[240px]:gap-x-1 @[240px]:text-xs">
+        <span className="font-semibold text-slate-600">Practice</span>
         <div className="flex" role="group" aria-label="実践習得度">
           {[1,2,3].map(n=>(
             <button key={n} type="button" onClick={()=>rate(n)} aria-label={'星'+n+' '+levels[n]}
-              aria-pressed={n===stars} className={'h-11 w-9 rounded-lg text-2xl '+(n<=stars?'text-amber-500':'text-slate-400')}>
+              aria-pressed={n===stars} className={'h-11 w-6 rounded-lg text-xl @[240px]:w-8 @[240px]:text-2xl '+(n<=stars?'text-amber-500':'text-slate-400')}>
               {n<=stars?'★':'☆'}
             </button>
           ))}
         </div>
         <span className="font-medium text-slate-700">{levels[stars]}</span>
         <button type="button" aria-label="実践習得度の説明" aria-expanded={help} onClick={()=>setHelp(!help)}
-          className="h-10 w-8 text-slate-500"><span className="rounded-full border px-1.5">?</span></button>
-        {stars>0 && <button type="button" className="ml-auto min-h-10 text-slate-500 underline" onClick={()=>rate(0)}>星0に戻す</button>}
+          className="h-10 w-6 text-base text-slate-500 @[240px]:w-8">ⓘ</button>
+        {stars>0 && <button type="button" className="ml-auto hidden min-h-10 text-slate-500 underline @[330px]:block" onClick={()=>rate(0)}>星0に戻す</button>}
       </div>
       {help && <div className="mb-2 rounded-xl bg-sky-50 p-3 text-xs leading-6 text-slate-700">
         <p>星1　教材・辞書・画像を照合し、内容を確認した</p>
         <p>星2　辞書を見ずに一通り誘導できる</p>
         <p>星3　自信を持って実践・指導できる</p>
+        {stars>0 && <button type="button" className="min-h-10 text-slate-600 underline @[330px]:hidden" onClick={()=>rate(0)}>星0に戻す</button>}
         {row.practice.updated_at && <p className="border-t border-sky-100 pt-1">
           初達成 {row.practice.first_at ? new Date(row.practice.first_at).toLocaleDateString('ja-JP') : '—'}
           <br/>最終更新 {new Date(row.practice.updated_at).toLocaleString('ja-JP')}
         </p>}
       </div>}
+      </div>
+      <div className="min-w-0 rounded-2xl border border-sky-100 bg-white px-3 py-1">
       {current && <>
         <button type="button" className="relative block h-[clamp(220px,30svh,280px)] w-full overflow-hidden rounded-xl bg-white"
           onClick={()=>{setZoomOpen(true);zoom.current.showModal()}} aria-label="画像を拡大">
@@ -168,6 +173,7 @@ export default function PoseLibrary({row,refresh}) {
         </>}
         {editor(false)}
       </div>}
+      </div>
       <p role="status" className="text-xs text-slate-600">{message}</p>
     </fieldset>
   )
