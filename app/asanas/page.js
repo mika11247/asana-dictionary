@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/components/AuthProvider'
 import { supabase } from '@/lib/supabaseClient'
 import { waitForAsanaPrintImages } from '@/lib/asana-images'
-import PoseLibrary, {Progress} from '@/components/PoseLibrary'
+import PoseLibrary, {PracticeFilter} from '@/components/PoseLibrary'
 import {withLibrary} from '@/lib/pose-library'
 import AsanaImage from '@/components/AsanaImage'
 import NativePrintHelpDialog, {
@@ -467,17 +467,21 @@ const printingAsana = asanas.find((asana) => asana.id === printingAsanaId)
   </div>
 </div>
 
-          {user && asanas[0]?.practice && <Progress rows={asanas} value={rating} onChange={setRating}/>}
           <div className="mt-4 flex items-center justify-between">
             <p className="text-sm text-gray-500">
               {filteredAsanas.length}件
+              {user && asanas[0]?.practice && (
+                <span className="ml-3 text-xs text-slate-500">
+                  確認済み {asanas.filter(a => a.practice.stars > 0).length}／{asanas.length}
+                </span>
+              )}
             </p>
 
             {(
   selectedChakras.length > 0 ||
   selectedTypes.length > 0 ||
   selectedMainCategories.length > 0 ||
-  favoritesOnly
+  favoritesOnly || rating
 ) && (
               <button
                 type="button"
@@ -497,6 +501,7 @@ const printingAsana = asanas.find((asana) => asana.id === printingAsanaId)
   >
     <span className="text-sm font-bold text-gray-600">
       絞り込み
+      {rating && <span className="ml-2 text-xs text-sky-700">星{rating}</span>}
       {selectedChakras.length > 0 && (
         <span className="ml-2 rounded-full bg-gray-800 px-2 py-0.5 text-[10px] text-white">
           {selectedChakras.length}
@@ -511,6 +516,7 @@ const printingAsana = asanas.find((asana) => asana.id === printingAsanaId)
 
   {filterOpen && (
   <div className="mt-3 space-y-4">
+    {user && asanas[0]?.practice && <PracticeFilter value={rating} onChange={setRating} />}
     <div className="flex flex-wrap gap-2">
       <button
         type="button"
@@ -519,7 +525,7 @@ const printingAsana = asanas.find((asana) => asana.id === printingAsanaId)
           selectedChakras.length === 0 &&
 selectedTypes.length === 0 &&
 selectedMainCategories.length === 0 &&
-!favoritesOnly
+!favoritesOnly && !rating
             ? 'border-gray-800 bg-gray-800 text-white'
             : 'border-gray-200 bg-white text-gray-600'
         }`}

@@ -29,26 +29,26 @@ export default function Header() {
       {/* =========================
           HEADER
       ========================= */}
-      <header className="no-print sticky top-0 z-30 border-b border-white/40 bg-white/80 px-4 py-3 shadow-sm backdrop-blur">
+      <header className="no-print sticky top-0 z-30 border-b border-white/40 bg-white/80 px-3 py-2.5 sm:px-4 sm:py-3 shadow-sm backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between">
 
           {/* ロゴ */}
           <Link
             href={user ? '/' : '/demo'}
-            className="group"
+            className="group min-w-0"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 sm:gap-3">
 
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-violet-100 text-xl shadow-sm transition group-hover:scale-105">
+              <div className="hidden min-[370px]:flex h-9 w-9 shrink-0 sm:h-11 sm:w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-sky-100 to-violet-100 text-xl shadow-sm transition group-hover:scale-105">
                 🪷
               </div>
 
-              <div>
-                <h1 className="text-lg font-bold tracking-wide text-gray-800">
+              <div className="min-w-0">
+                <h1 className="text-[15px] sm:text-lg font-bold tracking-wide text-gray-800">
                   Asana Dictionary
                 </h1>
 
-                <p className="text-[11px] tracking-[0.2em] text-gray-400">
+                <p className="text-[9px] tracking-[0.07em] text-gray-500 sm:text-[11px] sm:tracking-[0.2em]">
                   YOGA • PILATES • TRAINING
                 </p>
               </div>
@@ -57,13 +57,13 @@ export default function Header() {
 
           {/* ログイン済みユーザー情報 */}
           {profile && (
-            <div className="min-w-0 flex-1 px-3 text-right">
+            <div className="min-w-[82px] flex-1 px-1.5 text-right sm:px-3">
 
               <p className="truncate text-xs font-bold text-gray-700 sm:text-sm">
                 {profile.display_name} 様
               </p>
 
-              <div className="flex items-center justify-end gap-2">
+              <div className="flex items-center justify-end gap-1 whitespace-nowrap sm:gap-2">
 
                 <p className="text-[10px] text-gray-400 sm:text-xs">
                   β版
@@ -88,7 +88,7 @@ export default function Header() {
           <button
             type="button"
             onClick={() => setOpen(true)}
-            className="print-hide-menu rounded-2xl border border-gray-200 bg-white/90 px-4 py-2 text-sm text-gray-600 shadow-sm transition hover:scale-105 hover:bg-gray-50"
+            className="print-hide-menu shrink-0 rounded-2xl border border-gray-200 bg-white/90 px-3 py-2 sm:px-4 text-sm text-gray-600 shadow-sm transition hover:scale-105 hover:bg-gray-50"
           >
             ☰
           </button>

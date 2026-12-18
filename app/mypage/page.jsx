@@ -15,6 +15,7 @@ export default function MyPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
+  const [practiceCounts, setPracticeCounts] = useState(null);
   const [user, setUser] = useState(null);
   const [displayName, setDisplayName] = useState("");
   const [plan, setPlan] = useState("free");
@@ -75,6 +76,16 @@ export default function MyPage() {
 
       setAsanaCount(asanasCount || 0);
       setSequenceCount(sequencesCount || 0);
+      if (process.env.NEXT_PUBLIC_POSE_LIBRARY === "true" && Number.isInteger(asanasCount)) {
+        const counts = await Promise.all([1, 2, 3].map(async stars => {
+          const { count, error } = await supabase.from("pose_practice")
+            .select("asana_id", { head: true, count: "exact" })
+            .eq("user_id", user.id).eq("stars", stars);
+          return error ? null : count;
+        }));
+        const zero = asanasCount - counts.reduce((sum, n) => sum + n, 0);
+        if (counts.every(Number.isInteger) && zero >= 0) setPracticeCounts([zero, ...counts]);
+      }
     } catch (error) {
       console.error("fetchMyPage error", error);
       setMessage("マイページの読み込みでエラーが出ました");
@@ -479,6 +490,30 @@ const remainingDays = scheduledDeleteDate
   plan={plan}
 />
           </div>
+        </section>
+      )}
+
+      {user && status !== "scheduled_deletion" && practiceCounts && (
+        <section className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-sky-100">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-sky-700">Practice・実践習得度</h2>
+            <span className="text-xs text-slate-500">全{asanaCount}件</span>
+          </div>
+          <div className="my-4 grid grid-cols-4 gap-2 text-center">
+            {practiceCounts.map((count, n) => (
+              <div key={n} className="rounded-xl bg-sky-50/70 py-2">
+                <span className="text-xs text-slate-600">星{n}</span>
+                <p className="text-lg font-semibold tabular-nums">{count}</p>
+              </div>
+            ))}
+          </div>
+          {["内容確認済み", "誘導可能", "実践習得済み"].map((label, i) => {
+            const total = practiceCounts.slice(i+1).reduce((sum, n) => sum+n, 0);
+            return <div key={label} className="mt-2 flex items-center justify-between text-sm">
+              <span>{label} <small className="text-slate-500">星{i+1}{i<2?"以上":""}</small></span>
+              <span className="tabular-nums">{total}／{asanaCount}</span>
+            </div>;
+          })}
         </section>
       )}
 
