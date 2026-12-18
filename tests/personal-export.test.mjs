@@ -51,7 +51,7 @@ function fixture() {
       assert.ok(Object.hasOwn(rows,table))
       assert.equal(q.get('user_id'),'eq.' + owner)
       const select = q.get('select').split(',')
-      if (init.method !== 'HEAD') assert.ok(select.includes('id::text'))
+      if (init.method !== 'HEAD' && table!=='pose_gallery') assert.ok(select.includes('id::text'))
       assert.ok(!select.includes('*'))
       const defaults = Object.fromEntries(select.map(key => [key.split(':')[0],null]))
       const offset = Number(q.get('offset'))
@@ -226,4 +226,31 @@ test('500件以上でも切り捨てず、連続リクエストを制限', async
   assert.equal((await (await f.call('summary')).json()).sequence_items,1001)
   for (let i=0;i<4;i++) assert.equal((await f.call('size')).status,200)
   assert.equal((await f.call('size')).status,429)
+})
+
+test('ギャラリーと教材の併存・画像単位の除外・所有者検証',async()=>{
+  const saved=process.env.NEXT_PUBLIC_POSE_LIBRARY
+  process.env.NEXT_PUBLIC_POSE_LIBRARY='true'
+  try{
+    const f=fixture(), uid=randomUUID(), key=randomUUID()
+    f.rows.pose_gallery=[{id:uid,asana_id:id,kind:'original',source:'本人',is_primary:true,private_image_path:f.owner+'/'+key+'.webp'}]
+    const {revision}=await (await f.call('preview&details=1')).json()
+    const zip=async excluded=>{
+      const response=await f.call('zip&details=1&images=1',revision,{'x-image-rights-confirmed':'yes'},excluded)
+      assert.equal(response.status,200)
+      return unzipSync(new Uint8Array(await response.arrayBuffer()))
+    }
+    const all=await zip([])
+    assert.ok(all['images/asana-'+id+'-'+uid+'.webp'])
+    assert.ok(all['images/asana-'+id+'.webp'])
+    const limited=await zip(['images:'+uid])
+    assert.ok(!limited['images/asana-'+id+'-'+uid+'.webp'])
+    assert.ok(limited['images/asana-'+id+'.webp'])
+    assert.ok(!strFromU8(limited['images.json']).includes('本人'))
+    f.rows.pose_gallery[0].private_image_path=randomUUID()+'/'+key+'.webp'
+    assert.equal((await f.call('preview')).status,422)
+  } finally {
+    if(saved===undefined)delete process.env.NEXT_PUBLIC_POSE_LIBRARY
+    else process.env.NEXT_PUBLIC_POSE_LIBRARY=saved
+  }
 })

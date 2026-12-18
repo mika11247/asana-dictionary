@@ -52,7 +52,7 @@ function PreviewList({table, label, rows, excluded, toggle}) {
       <summary className="cursor-pointer text-sky-800">{label}（{rows.length}件）</summary>
       {open && <div className="mt-2 max-h-80 divide-y overflow-auto rounded-xl bg-gray-50 p-2 text-xs">
         {rows.map(row => {
-          const id = image ? row.asana_id : row.id
+          const id = image ? (row.image_id || row.asana_id) : row.id
           const key = table + ':' + id
           const eligible = image ? row.status === 'metadata_only' : !row.exclusion
           return <div key={key} className="py-2">

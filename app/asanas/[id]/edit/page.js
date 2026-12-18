@@ -45,6 +45,7 @@ export default function AsanaEditPage() {
   const [strength, setStrength] = useState('')
   const [flexibility, setFlexibility] = useState('')
   const [modification, setModification] = useState('')
+  const [initial,setInitial]=useState(null)
   const [types, setTypes] = useState([])
   const [chakras, setChakras] = useState([])
   const [mainCategory, setMainCategory] = useState('yoga')
@@ -87,6 +88,7 @@ export default function AsanaEditPage() {
       return
     }
 
+    setInitial(data)
     setTitle(data.title || '')
     setSanskrit(data.sanskrit || '')
     setAlias(data.alias || '')
@@ -215,9 +217,7 @@ export default function AsanaEditPage() {
         }
       }
 
-      let update = supabase
-        .from('asanas')
-        .update({
+      const values = {
           title,
           sanskrit,
           alias,
@@ -243,8 +243,18 @@ export default function AsanaEditPage() {
           apparatus,
           equipment: equipment || null,
           spring_setting: springSetting || null,
-        })
-        .eq('id', id)
+      }
+      const patch = Object.fromEntries(Object.entries(values).filter(([key,value])=>{
+        const previous=initial[key]
+        if (Array.isArray(value)) return JSON.stringify(previous??[])!==JSON.stringify(value)
+        if (key==='main_category') return (previous||'yoga')!==value
+        return (previous??'')!==(value??'')
+      }))
+      if (!Object.keys(patch).length) {router.push('/asanas');return}
+      let update=supabase.from('asanas').update(patch).eq('id',id)
+      for (const key of ['types','chakras','apparatus']) {
+        if (key in patch) update=initial[key]==null?update.is(key,null):update.filter(key,'eq',JSON.stringify(initial[key]).replace(/^\[/,'{').replace(/\]$/,'}'))
+      }
 
       if (imageFile || removeImage) {
         update = imageUrl === null ? update.is('image_url', null) : update.eq('image_url', imageUrl)
@@ -254,7 +264,7 @@ export default function AsanaEditPage() {
       }
       const { data, error } = await update.select('id').maybeSingle()
       if (error) throw new Error('辞書の変更を保存できませんでした。')
-      if (!data) throw new Error('別の画面で画像が更新されました。再読み込みしてからやり直してください。')
+      if (!data) throw new Error('別の画面で内容が更新されました。再読み込みしてからやり直してください。')
 
       alert('更新できたよ！')
       router.push('/asanas')
@@ -415,7 +425,7 @@ export default function AsanaEditPage() {
             </h2>
 
             <div className="flex flex-wrap gap-2">
-              {ASANA_TYPES.map((type) => {
+              {[...new Set([...ASANA_TYPES,...types])].map((type) => {
                 const checked = types.includes(type)
 
                 return (
@@ -425,7 +435,7 @@ export default function AsanaEditPage() {
                     onClick={() => toggleType(type)}
                     className={`rounded-full border px-4 py-2 text-sm font-medium transition ${
                       checked
-                        ? TYPE_STYLES[type]
+                        ? TYPE_STYLES[type] || 'bg-sky-100 text-sky-900'
                         : 'border-gray-200 bg-white text-gray-600'
                     }`}
                   >
@@ -444,7 +454,7 @@ export default function AsanaEditPage() {
               </h2>
 
               <div className="flex flex-wrap gap-2">
-                {CHAKRAS.map((chakra) => {
+                {[...new Set([...CHAKRAS,...chakras])].map((chakra) => {
                   const checked = chakras.includes(chakra)
 
                   return (
@@ -501,7 +511,7 @@ export default function AsanaEditPage() {
                 </p>
 
                 <div className="flex flex-wrap gap-2">
-                  {PILATES_APPARATUS.map((machine) => {
+                  {[...PILATES_APPARATUS,...apparatus.filter(value=>!PILATES_APPARATUS.some(m=>m.value===value)).map(value=>({value,label:value}))].map((machine) => {
                     const checked = apparatus.includes(machine.value)
 
                     return (

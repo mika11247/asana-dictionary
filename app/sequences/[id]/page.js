@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabaseClient'
 import { waitForAsanaPrintImages } from '@/lib/asana-images'
+import {withLibrary} from '@/lib/pose-library'
 import AsanaImage from '@/components/AsanaImage'
 
 import {
@@ -373,7 +374,7 @@ function SortableSequenceItem({
             ☰
           </button>
 
-          {(item.asanas?.image_url || item.asanas?.private_image_path) ? (
+          {(item.asanas?.cover || item.asanas?.image_url || item.asanas?.private_image_path) ? (
             <AsanaImage
               asana={item.asanas}
               alt={item.asanas.title}
@@ -429,7 +430,7 @@ function SortableSequenceItem({
 
       {open && (
         <div className="mt-4 space-y-4 rounded-2xl bg-gray-50 p-4">
-          {(item.asanas?.image_url || item.asanas?.private_image_path) && (
+          {(item.asanas?.cover || item.asanas?.image_url || item.asanas?.private_image_path) && (
             <AsanaImage
               asana={item.asanas}
               alt={item.asanas.title}
@@ -712,8 +713,10 @@ const [loading, setLoading] = useState(true)
         .order('created_at', { ascending: false })
 
       setSequence(sequenceData)
-      setItems(itemData || [])
-      setAsanas(asanaData || [])
+      const library = await withLibrary(asanaData || [],user.id)
+      const byId = new Map(library.map(a=>[a.id,a]))
+      setItems((itemData||[]).map(item=>({...item,asanas:byId.get(item.asana_id)||item.asanas})))
+      setAsanas(library)
     } catch (error) {
       console.error('シークエンス取得エラー:', error)
       setSequence(null)

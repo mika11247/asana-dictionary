@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/components/AuthProvider'
 import { supabase } from '@/lib/supabaseClient'
 import { waitForAsanaPrintImages } from '@/lib/asana-images'
+import PoseLibrary, {Progress} from '@/components/PoseLibrary'
+import {withLibrary} from '@/lib/pose-library'
 import AsanaImage from '@/components/AsanaImage'
 import NativePrintHelpDialog, {
   isIosStandalone,
@@ -52,6 +54,7 @@ const [selectedTypes, setSelectedTypes] = useState([])
   const [viewMode, setViewMode] = useState('card')
 
   const [filterOpen, setFilterOpen] = useState(false)
+  const [rating,setRating]=useState('')
   const [favoritesOnly, setFavoritesOnly] = useState(false)
 
   const [printingAsanaId, setPrintingAsanaId] = useState(null)
@@ -149,7 +152,7 @@ const [selectedTypes, setSelectedTypes] = useState([])
     return
   }
 
-  setAsanas(data || [])
+  setAsanas(await withLibrary(data || [],user?.id))
 }
 
   async function handleDelete(id) {
@@ -221,12 +224,14 @@ function clearChakraFilter() {
   setSelectedChakras([])
   setSelectedTypes([])
   setSelectedMainCategories([])
+  setRating('')
   setFavoritesOnly(false)
 }
 
 const isFilteringByType = selectedTypes.length > 0
 
   const filteredAsanas = asanas.filter((asana) => {
+    if (rating && asana.practice && asana.practice.stars!==Number(rating)) return false
   const keyword = searchText.trim().toLowerCase()
 
   const matchesSearch =
@@ -354,7 +359,7 @@ const isFilteringByType = selectedTypes.length > 0
     }
 
   const categoryOrder = isFilteringByType
-  ? [...ASANA_TYPES, '未分類']
+  ? [...new Set([...ASANA_TYPES,...selectedTypes,'未分類'])]
   : ['アーサナ', 'ピラティス', '種目']
 
   function getCategoryStyle(category) {
@@ -462,6 +467,7 @@ const printingAsana = asanas.find((asana) => asana.id === printingAsanaId)
   </div>
 </div>
 
+          {user && asanas[0]?.practice && <Progress rows={asanas} value={rating} onChange={setRating}/>}
           <div className="mt-4 flex items-center justify-between">
             <p className="text-sm text-gray-500">
               {filteredAsanas.length}件
@@ -577,7 +583,7 @@ selectedMainCategories.length === 0 &&
       </p>
 
       <div className="flex flex-wrap gap-2">
-        {ASANA_TYPES.map((type) => {
+        {[...new Set([...ASANA_TYPES,...asanas.flatMap(a=>a.types||[])])].map((type) => {
           const isSelected = selectedTypes.includes(type)
 
           return (
@@ -646,7 +652,7 @@ selectedMainCategories.length === 0 &&
         </p>
       </div>
 
-{(printingAsana.image_url || printingAsana.private_image_path) && (
+{(printingAsana.cover || printingAsana.image_url || printingAsana.private_image_path) && (
   <div className="mb-6 rounded-2xl bg-gray-50 p-4">
     <AsanaImage
       asana={printingAsana}
@@ -784,7 +790,7 @@ selectedMainCategories.length === 0 &&
                       
                                   <div className="min-w-0 flex-1">
                                     <h3 className="truncate text-sm font-bold text-gray-800">
-                                      {asana.title}
+                                      {asana.title} {asana.practice && <span className="text-xs text-amber-700" aria-label={`実践習得度 星${asana.practice.stars}`}>{ "★".repeat(asana.practice.stars)+"☆".repeat(3-asana.practice.stars)}</span>}
                                     </h3>
                       
                                     <p className="truncate text-[11px] text-gray-500">
@@ -873,7 +879,7 @@ selectedMainCategories.length === 0 &&
                       
                                   <div className="min-w-0 flex-1">
                                     <h3 className="truncate text-sm font-bold text-gray-800">
-                                      {asana.title}
+                                      {asana.title} {asana.practice && <span className="text-xs text-amber-700" aria-label={`実践習得度 星${asana.practice.stars}`}>{ "★".repeat(asana.practice.stars)+"☆".repeat(3-asana.practice.stars)}</span>}
                                     </h3>
                       
                                     <p className="truncate text-xs text-gray-500">
@@ -1007,7 +1013,7 @@ selectedMainCategories.length === 0 &&
 >
   <div className="flex min-w-0 flex-1 items-start gap-3">
     
-    {(asana.image_url || asana.private_image_path) ? (
+    {(asana.cover || asana.image_url || asana.private_image_path) ? (
       <AsanaImage
         asana={asana}
         alt={asana.title}
@@ -1035,7 +1041,7 @@ selectedMainCategories.length === 0 &&
 
         <div className="min-w-0 flex-1">
           <h3 className="line-clamp-2 break-words text-sm font-bold leading-snug text-gray-800 sm:text-lg">
-            {asana.title}
+            {asana.title} {asana.practice && <span className="text-xs text-amber-700" aria-label={`実践習得度 星${asana.practice.stars}`}>{ "★".repeat(asana.practice.stars)+"☆".repeat(3-asana.practice.stars)}</span>}
           </h3>
 
           <p className="mt-1 line-clamp-1 text-xs leading-snug text-gray-500 sm:text-sm">
@@ -1166,7 +1172,7 @@ selectedMainCategories.length === 0 &&
   </div>
 )}
 
-{(asana.image_url || asana.private_image_path) && (
+{asana.gallery ? <PoseLibrary row={asana} refresh={fetchAsanas}/> : (asana.image_url || asana.private_image_path) && (
     <AsanaImage
       asana={asana}
     alt={asana.title}
